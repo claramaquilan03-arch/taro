@@ -1,0 +1,389 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Quickly Taro - Interactive Ad</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrious/4.0.2/qrious.min.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            touch-action: manipulation; /* Prevents double-tap zoom on mobile */
+        }
+        .font-fredoka {
+            font-family: 'Fredoka One', cursive;
+        }
+        .gradient-bg {
+            background: linear-gradient(145deg, #e1caff, #d2b4de, #a08ab8);
+        }
+        .taro {
+            position: absolute;
+            width: 60px;
+            height: 60px;
+            background-color: #f0e8ff;
+            border-radius: 50%;
+            border: 3px solid #c2a2d8;
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
+            transition: transform 0.1s ease-out, opacity 0.2s ease-out;
+        }
+        .taro:active {
+            transform: scale(0.9);
+        }
+        .taro-splash {
+            position: absolute;
+            border-radius: 50%;
+            background-color: white;
+            animation: splash 0.5s forwards;
+        }
+        @keyframes splash {
+            0% { transform: scale(0); opacity: 1; }
+            100% { transform: scale(1.5); opacity: 0; }
+        }
+        #game-container {
+            overflow: hidden;
+            touch-action: none;
+        }
+        .upsize-cup {
+            width: 20px;
+            height: 30px;
+            background-color: #a08ab8;
+            clip-path: polygon(0 0, 100% 0, 85% 100%, 15% 100%);
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="gradient-bg min-h-screen flex items-center justify-center p-4">
+
+    <!-- QR Code View -->
+    <div id="qr-view" class="w-full max-w-md mx-auto bg-white/50 backdrop-blur-lg rounded-3xl shadow-2xl p-8 text-center">
+        <div class="flex justify-center items-center gap-3">
+            <svg width="40" height="40" viewBox="0 0 160 160" class="w-10 h-10"><circle cx="80" cy="80" r="75" fill="#6a0dad"></circle><text x="50%" y="50%" dominant-baseline="central" text-anchor="middle" fill="white" font-size="80" font-family="'Fredoka One', cursive">Q</text></svg>
+            <h1 class="font-fredoka text-3xl md:text-4xl text-purple-900">Quickly QR Code Generator</h1>
+        </div>
+        <p class="text-purple-800 mt-2 mb-6">Your scannable QR code, ready for your banner.</p>
+
+        <div id="setup-instructions" class="bg-yellow-100 border-l-4 border-yellow-500 text-yellow-800 p-4 rounded-lg mb-6 text-left">
+            <p class="font-bold">How to Make This Work for Commuters</p>
+            <ol class="list-decimal list-inside mt-2 text-sm space-y-1">
+                <li><strong>Upload this File:</strong> This HTML file needs to be on the internet. Upload it to a web host (e.g., Netlify, Vercel, GitHub Pages).</li>
+                <li><strong>Visit Your Public URL:</strong> Open the live internet address of your uploaded file in your web browser.</li>
+                <li><strong>Download Your QR Code:</strong> The correct QR code will be generated below automatically. Download it and place it on your banner. Phones will now be able to scan it and play the game!</li>
+            </ol>
+        </div>
+
+        <div class="p-4 bg-white rounded-2xl inline-block shadow-inner mt-4">
+            <canvas id="qr-code-canvas"></canvas>
+        </div>
+        <div class="mt-2 text-center">
+            <p class="text-xs text-purple-800 font-semibold">This QR code points to:</p>
+            <p id="generated-url-display" class="text-xs text-gray-600 break-all">Generating...</p>
+        </div>
+        
+        <button id="download-qr-btn" class="mt-4 w-full bg-green-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:bg-green-700 transition-transform transform hover:scale-105 disabled:opacity-50 disabled:scale-100">Download QR Code (.png)</button>
+
+        <div class="border-t border-purple-200 mt-8 pt-6">
+            <button id="preview-game-btn" class="w-full bg-gray-600 text-white font-bold py-3 px-6 rounded-xl shadow-lg hover:bg-gray-700 transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-gray-300">
+                Preview The Game Page
+            </button>
+        </div>
+    </div>
+
+
+    <!-- Interactive Game View -->
+    <div id="game-view" class="hidden w-full h-full max-w-lg mx-auto">
+        <div id="game-container" class="relative w-full h-[85vh] md:h-[500px] bg-white/50 backdrop-blur-lg rounded-3xl shadow-2xl p-4 flex flex-col">
+            <!-- Header -->
+            <div class="flex justify-between items-center pb-2 border-b-2 border-white/50">
+                <button id="back-to-qr-btn" class="bg-white/50 text-purple-800 font-bold py-2 px-4 rounded-lg hover:bg-white transition">&larr; Back</button>
+                <div class="text-right">
+                    <div class="font-bold text-lg text-purple-900">SCORE</div>
+                    <div id="score" class="font-fredoka text-3xl text-white bg-purple-500 px-4 py-1 rounded-lg">0</div>
+                </div>
+            </div>
+            <!-- Game Area -->
+            <div id="game-area" class="flex-grow relative mt-2">
+                <!-- Taro elements will be added here by JS -->
+            </div>
+            
+            <!-- Win Modal -->
+            <div id="win-modal" class="hidden absolute inset-0 bg-purple-900/80 backdrop-blur-sm flex flex-col items-center justify-center text-center p-6 rounded-3xl">
+                <h3 class="font-fredoka text-5xl text-white drop-shadow-lg">YOU DID IT!</h3>
+                <p class="text-purple-200 mt-2 text-lg">You've earned an upsize!</p>
+                <div class="my-6 p-4 border-4 border-dashed border-purple-300 rounded-2xl bg-white/20">
+                    <div class="flex items-center justify-center gap-4">
+                        <div class="upsize-cup"></div>
+                        <span class="font-fredoka text-4xl text-white">+ $1</span>
+                        <span class="font-fredoka text-4xl text-white">UPSIZE</span>
+                    </div>
+                </div>
+                <p class="text-purple-300 font-semibold">Show this screen to the cashier!</p>
+                
+                <!-- Gemini API Feature Section -->
+                <div id="gemini-features" class="mt-4 w-full max-w-sm text-left p-4 bg-white/20 rounded-xl">
+                    <div id="fun-fact-container" class="mb-4">
+                        <h4 class="font-bold text-white text-sm">✨ Taro Fun Fact ✨</h4>
+                        <p id="fun-fact-display" class="text-purple-200 text-sm italic min-h-[40px]">Loading a fun fact for you...</p>
+                    </div>
+                    
+                    <div id="drink-name-container">
+                        <button id="generate-name-btn" class="w-full bg-pink-500 text-white font-bold py-2 px-4 rounded-lg shadow-md hover:bg-pink-600 transition transform hover:scale-105 disabled:opacity-50 disabled:bg-gray-400">
+                             ✨ Name My Winning Drink!
+                        </button>
+                        <div id="drink-name-display" class="mt-2 text-center text-white font-fredoka text-2xl h-8"></div>
+                    </div>
+                </div>
+
+                <button id="play-again-btn" class="mt-4 bg-white text-purple-800 font-bold py-3 px-8 rounded-xl shadow-lg hover:bg-gray-200 transition-transform transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-purple-300">
+                    Play Again
+                </button>
+            </div>
+        </div>
+    </div>
+
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            const qrView = document.getElementById('qr-view');
+            const gameView = document.getElementById('game-view');
+            const previewGameBtn = document.getElementById('preview-game-btn');
+            const downloadQrBtn = document.getElementById('download-qr-btn');
+            const backToQrBtn = document.getElementById('back-to-qr-btn');
+            const generatedUrlDisplay = document.getElementById('generated-url-display');
+
+            // --- Game Logic ---
+            const gameArea = document.getElementById('game-area');
+            const scoreEl = document.getElementById('score');
+            const winModal = document.getElementById('win-modal');
+            const playAgainBtn = document.getElementById('play-again-btn');
+
+            // --- Gemini Elements ---
+            const funFactDisplay = document.getElementById('fun-fact-display');
+            const generateNameBtn = document.getElementById('generate-name-btn');
+            const drinkNameDisplay = document.getElementById('drink-name-display');
+
+            let score = 0;
+            let gameInterval = null;
+            const WIN_SCORE = 10;
+
+            // --- Gemini API ---
+            const API_KEY = ""; // This is intentionally left blank.
+            const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${API_KEY}`;
+
+            async function callGemini(prompt, retries = 3, delay = 1000) {
+                try {
+                    const payload = { contents: [{ parts: [{ text: prompt }] }] };
+                    const response = await fetch(API_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        if (response.status === 429 && retries > 0) {
+                            await new Promise(res => setTimeout(res, delay));
+                            return callGemini(prompt, retries - 1, delay * 2);
+                        }
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const result = await response.json();
+                    const candidate = result.candidates?.[0];
+                    if (candidate && candidate.content?.parts?.[0]?.text) {
+                        return candidate.content.parts[0].text.trim();
+                    } else {
+                        console.error("Unexpected Gemini API response structure:", result);
+                        return "Couldn't think of anything right now!";
+                    }
+                } catch (error) {
+                    console.error('Error calling Gemini API:', error);
+                    if (retries > 0) {
+                        await new Promise(res => setTimeout(res, delay));
+                        return callGemini(prompt, retries - 1, delay * 2);
+                    }
+                    return "My creative circuits are down!";
+                }
+            }
+            
+            // --- Simple Router ---
+            const showGameView = () => {
+                qrView.classList.add('hidden');
+                gameView.classList.remove('hidden');
+                startGame();
+            };
+
+            const showQrView = () => {
+                gameView.classList.add('hidden');
+                qrView.classList.remove('hidden');
+                stopGame();
+            };
+            
+            // --- QR Code Generation ---
+            const generateQRCode = () => {
+                try {
+                    const canvas = document.getElementById('qr-code-canvas');
+                    // This now ALWAYS uses the page's current address.
+                    // This ensures it will work once uploaded to the internet.
+                    const url = window.location.href.split('#')[0] + '#game';
+                    
+                    // Update the display to show the user what URL is being used.
+                    if (generatedUrlDisplay) {
+                        generatedUrlDisplay.textContent = url;
+                    }
+
+                    // Generate a standard, highly reliable QR code.
+                    new QRious({
+                        element: canvas,
+                        value: url,
+                        size: 200,
+                        padding: 20,
+                        foreground: '#4c0519',
+                        background: '#ffffff',
+                        level: 'H' // 'H' for High error correction for best scannability.
+                    });
+
+                } catch (e) {
+                    console.error("QR Code generation failed:", e);
+                }
+            };
+
+            // --- Page Load Logic ---
+            if (window.location.hash === '#game') {
+                showGameView();
+            } else {
+                showQrView();
+                // Generate QR code right away.
+                generateQRCode();
+            }
+            
+            // --- Button Event Listeners ---
+            downloadQrBtn.addEventListener('click', () => {
+                const originalText = downloadQrBtn.textContent;
+                downloadQrBtn.textContent = 'Downloading...';
+                downloadQrBtn.disabled = true;
+
+                setTimeout(() => {
+                    const canvas = document.getElementById('qr-code-canvas');
+                    const imageUrl = canvas.toDataURL('image/png');
+                    const link = document.createElement('a');
+                    link.href = imageUrl;
+                    link.download = 'quickly-taro-game-qr-code.png';
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                    downloadQrBtn.textContent = originalText;
+                    downloadQrBtn.disabled = false;
+                }, 250);
+            });
+
+            generateNameBtn.addEventListener('click', async () => {
+                generateNameBtn.disabled = true;
+                drinkNameDisplay.textContent = 'Thinking...';
+                generateNameBtn.textContent = '✨ Coming up with a name...';
+
+                const prompt = `Generate a fun, quirky, and exciting name for a delicious taro bubble tea drink that someone just won in a game. Make it one short phrase, between 2 and 4 words. Examples: 'Taroific Triumph', 'Purple Cloud Dream', 'Yam-tastic Victory'. Do not use quotes in your response.`;
+                const drinkName = await callGemini(prompt);
+
+                drinkNameDisplay.textContent = `"${drinkName}"`;
+                generateNameBtn.textContent = '✨ Name My Winning Drink!';
+            });
+            
+            previewGameBtn.addEventListener('click', showGameView);
+            backToQrBtn.addEventListener('click', showQrView);
+            playAgainBtn.addEventListener('click', startGame);
+
+
+            // --- Game Functions ---
+            function createTaro() {
+                if (!gameArea) return;
+                const taro = document.createElement('div');
+                taro.classList.add('taro');
+                const gameAreaRect = gameArea.getBoundingClientRect();
+                const maxWidth = gameAreaRect.width - 60;
+                taro.style.left = `${Math.random() * maxWidth}px`;
+                taro.style.top = '-60px';
+                gameArea.appendChild(taro);
+                taro.addEventListener('click', handleTaroTap);
+                moveTaro(taro);
+            }
+            
+            function handleTaroTap(e) {
+                const taro = e.currentTarget;
+                if (!taro.parentNode) return; 
+                score++;
+                scoreEl.textContent = score;
+                const splash = document.createElement('div');
+                splash.classList.add('taro-splash');
+                splash.style.left = `${taro.offsetLeft}px`;
+                splash.style.top = `${taro.offsetTop}px`;
+                gameArea.appendChild(splash);
+                setTimeout(() => splash.remove(), 500);
+                taro.removeEventListener('click', handleTaroTap);
+                gameArea.removeChild(taro);
+                if (score >= WIN_SCORE) {
+                    winGame();
+                }
+            }
+
+            function moveTaro(taro) {
+                let top = -60;
+                const speed = Math.random() * 2 + 2; 
+                function frame() {
+                    const gameAreaRect = gameArea.getBoundingClientRect();
+                    if (top > gameAreaRect.height) {
+                        if (taro.parentNode) taro.remove();
+                        return;
+                    }
+                    top += speed;
+                    taro.style.top = `${top}px`;
+                    if(taro.parentNode) requestAnimationFrame(frame);
+                }
+                requestAnimationFrame(frame);
+            }
+            
+            function startGame() {
+                score = 0;
+                scoreEl.textContent = '0';
+                winModal.classList.add('hidden');
+                gameArea.innerHTML = '';
+                generateNameBtn.textContent = '✨ Name My Winning Drink!';
+                if (gameInterval) clearInterval(gameInterval);
+                gameInterval = setInterval(createTaro, 800);
+            }
+            
+            function stopGame() {
+                if (gameInterval) clearInterval(gameInterval);
+                gameInterval = null;
+                if(gameArea) gameArea.innerHTML = '';
+            }
+
+            async function winGame() {
+                clearInterval(gameInterval);
+                gameInterval = null;
+                winModal.classList.remove('hidden');
+
+                // Reset Gemini UI
+                funFactDisplay.textContent = 'Loading a fun fact for you...';
+                drinkNameDisplay.textContent = '';
+                generateNameBtn.disabled = false;
+
+                // Fetch fun fact
+                const factPrompt = "Tell me one surprising and fun fact about taro, the root vegetable, or bubble tea. Keep it to a single, short sentence.";
+                const funFact = await callGemini(factPrompt);
+                funFactDisplay.textContent = funFact;
+            }
+        });
+    </script>
+</body>
+</html>
+
